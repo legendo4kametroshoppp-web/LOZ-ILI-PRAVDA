@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Детектор Брехні</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+:root{
+    --bg:#050816;
+    --card:rgba(255,255,255,0.06);
+    --border:rgba(255,255,255,0.12);
+    --text:#eef4ff;
+    --muted:#9db0d0;
+    --cyan:#00e5ff;
+    --pink:#ff2ea6;
+    --green:#00ff95;
+    --red:#ff3b5f;
+}
+
+body{
+    min-height:100vh;
+    background:
+        radial-gradient(circle at top left, rgba(0,229,255,0.15), transparent 30%),
+        radial-gradient(circle at bottom right, rgba(255,46,166,0.15), transparent 35%),
+        linear-gradient(135deg,#03050f,#081122 45%,#050811);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    overflow-x:hidden;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:25px;
+}
+
+.background-grid{
+    position:fixed;
+    inset:0;
+    background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size:40px 40px;
+    pointer-events:none;
+}
+
+.app{
+    width:100%;
+    max-width:1100px;
+    position:relative;
+    z-index:2;
+}
+
+.card{
+    position:relative;
+    overflow:hidden;
+    border-radius:30px;
+    padding:28px;
+    backdrop-filter:blur(24px);
+    background:var(--card);
+    border:1px solid var(--border);
+    box-shadow:
+        0 0 40px rgba(0,229,255,0.12),
+        inset 0 0 40px rgba(255,255,255,0.03);
+}
+
+.card::before{
+    content:"";
+    position:absolute;
+    inset:-2px;
+    background:linear-gradient(
+        135deg,
+        rgba(0,229,255,0.35),
+        transparent,
+        rgba(255,46,166,0.3)
+    );
+    z-index:-1;
+    filter:blur(30px);
+    opacity:0.5;
+}
+
+.topbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:25px;
+}
+
+.logo{
+    font-family:'Orbitron',sans-serif;
+    font-size:1.8rem;
+    font-weight:700;
+    letter-spacing:2px;
+    text-shadow:0 0 15px rgba(0,229,255,0.8);
+}
+
+.settings-btn{
+    width:48px;
+    height:48px;
+    border:none;
+    border-radius:16px;
+    cursor:pointer;
+    background:rgba(255,255,255,0.07);
+    color:white;
+    font-size:1.2rem;
+    transition:0.3s;
+    border:1px solid rgba(255,255,255,0.1);
+}
+
+.settings-btn:hover{
+    transform:rotate(90deg) scale(1.06);
+    background:rgba(0,229,255,0.15);
+    box-shadow:0 0 20px rgba(0,229,255,0.4);
+}
+
+.settings-panel{
+    display:none;
+    margin-bottom:22px;
+    animation:fade 0.3s ease;
+}
+
+.settings-panel.active{
+    display:block;
+}
+
+.setting-box{
+    background:rgba(255,255,255,0.05);
+    border:1px solid rgba(255,255,255,0.08);
+    border-radius:22px;
+    padding:20px;
+}
+
+.setting-title{
+    color:var(--muted);
+    margin-bottom:16px;
+}
+
+.setting-buttons{
+    display:flex;
+    gap:14px;
+}
+
+.option-btn{
+    flex:1;
+    border:none;
+    padding:15px;
+    border-radius:16px;
+    cursor:pointer;
+    color:white;
+    font-weight:700;
+    transition:0.3s;
+}
+
+.option-btn:hover{
+    transform:scale(1.04);
+}
+
+.option-truth{
+    background:rgba(0,255,149,0.15);
+    border:1px solid rgba(0,255,149,0.35);
+}
+
+.option-lie{
+    background:rgba(255,59,95,0.15);
+    border:1px solid rgba(255,59,95,0.35);
+}
+
+.main{
+    display:grid;
+    grid-template-columns:1fr 340px;
+    gap:25px;
+}
+
+.left-panel{
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+}
+
+.eye-container{
+    height:290px;
+    border-radius:30px;
+    overflow:hidden;
+    position:relative;
+    background:
+        radial-gradient(circle at center, rgba(0,229,255,0.18), transparent 50%),
+        rgba(255,255,255,0.03);
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+
+    border:1px solid rgba(255,255,255,0.08);
+}
+
+.eye{
+    width:230px;
+    height:230px;
+    border-radius:50%;
+    position:relative;
+
+    background:
+        radial-gradient(circle at center,
+        #00f0ff 0%,
+        #0066ff 35%,
+        #031324 65%);
+
+    box-shadow:
+        0 0 40px rgba(0,229,255,0.5),
+        0 0 100px rgba(0,229,255,0.25);
+
+    animation:pulse 2s infinite;
+}
+
+.eye::before{
+    content:"";
+    position:absolute;
+    width:110px;
+    height:110px;
+    background:black;
+    border-radius:50%;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    animation:pupil 2s infinite;
+}
+
+.eye::after{
+    content:"";
+    position:absolute;
+    width:34px;
+    height:34px;
+    background:white;
+    border-radius:50%;
+    top:60px;
+    right:65px;
+    opacity:0.9;
+    filter:blur(1px);
+}
+
+.status-box{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:18px;
+}
+
+.info-card{
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.08);
+    border-radius:22px;
+    padding:18px;
+}
+
+.label{
+    color:var(--muted);
+    font-size:0.9rem;
+    margin-bottom:10px;
+}
+
+.next-verdict{
+    font-family:'Orbitron',sans-serif;
+    font-size:1.15rem;
+    font-weight:700;
+}
+
+.truth{
+    color:var(--green);
+    text-shadow:0 0 12px rgba(0,255,149,0.8);
+}
+
+.lie{
+    color:var(--red);
+    text-shadow:0 0 12px rgba(255,59,95,0.8);
+}
+
+.sensors{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:18px;
+}
+
+.sensor{
+    position:relative;
+    overflow:hidden;
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.08);
+    border-radius:24px;
+    padding:20px;
+}
+
+.sensor::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:linear-gradient(
+        135deg,
+        rgba(0,229,255,0.08),
+        transparent
+    );
+}
+
+.sensor h3{
+    font-size:0.92rem;
+    margin-bottom:14px;
+}
+
+.sensor-value{
+    font-family:'Orbitron',sans-serif;
+    font-size:2rem;
+    font-weight:700;
+}
+
+.progress-wrapper{
+    width:100%;
+    height:12px;
+    background:rgba(255,255,255,0.06);
+    border-radius:999px;
+    overflow:hidden;
+}
+
+.progress-bar{
+    width:0%;
+    height:100%;
+    border-radius:999px;
+    background:linear-gradient(
+        90deg,
+        var(--cyan),
+        var(--pink)
+    );
+    transition:width 0.1s linear;
+    box-shadow:0 0 20px rgba(0,229,255,0.6);
+}
+
+.actions{
+    display:flex;
+    gap:15px;
+    flex-wrap:wrap;
+}
+
+.btn{
+    border:none;
+    border-radius:18px;
+    padding:16px 24px;
+    font-size:1rem;
+    font-weight:700;
+    cursor:pointer;
+    color:white;
+    transition:0.3s;
+}
+
+.primary-btn{
+    flex:1;
+    min-width:220px;
+    background:linear-gradient(
+        135deg,
+        var(--cyan),
+        #007bff
+    );
+
+    box-shadow:0 0 25px rgba(0,229,255,0.35);
+}
+
+.primary-btn:hover{
+    transform:translateY(-3px);
+    box-shadow:0 0 40px rgba(0,229,255,0.55);
+}
+
+.clear-btn{
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.1);
+}
+
+.clear-btn:hover{
+    background:rgba(255,255,255,0.14);
+}
+
+.result{
+    min-height:70px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+
+.result-text{
+    font-family:'Orbitron',sans-serif;
+    font-size:2.1rem;
+    font-weight:700;
+    letter-spacing:2px;
+}
+
+.side-panel{
+    display:flex;
+    flex-direction:column;
+}
+
+.history{
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.08);
+    border-radius:24px;
+    padding:20px;
+    height:100%;
+}
+
+.history h2{
+    margin-bottom:18px;
+}
+
+.history-list{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    max-height:500px;
+    overflow:auto;
+}
+
+.history-item{
+    background:rgba(255,255,255,0.05);
+    border:1px solid rgba(255,255,255,0.06);
+    border-radius:18px;
+    padding:14px;
+}
+
+.history-time{
+    color:var(--muted);
+    font-size:0.8rem;
+    margin-bottom:6px;
+}
+
+@keyframes pulse{
+    0%{transform:scale(1);}
+    50%{transform:scale(1.05);}
+    100%{transform:scale(1);}
+}
+
+@keyframes pupil{
+    0%{
+        transform:translate(-50%,-50%) scale(1);
+    }
+    50%{
+        transform:translate(-50%,-50%) scale(0.8);
+    }
+    100%{
+        transform:translate(-50%,-50%) scale(1);
+    }
+}
+
+@keyframes fade{
+    from{
+        opacity:0;
+        transform:translateY(-10px);
+    }
+    to{
+        opacity:1;
+        transform:translateY(0);
+    }
+}
+
+@media(max-width:950px){
+
+    .main{
+        grid-template-columns:1fr;
+    }
+
+    .sensors{
+        grid-template-columns:1fr;
+    }
+
+    .status-box{
+        grid-template-columns:1fr;
+    }
+
+    .eye-container{
+        height:240px;
+    }
+
+    .eye{
+        width:180px;
+        height:180px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="background-grid"></div>
+
+<div class="app">
+
+    <div class="card">
+
+        <div class="topbar">
+
+            <div class="logo">
+                LIE DETECTOR
+            </div>
+
+            <button class="settings-btn" id="settingsBtn">
+                ⚙
+            </button>
+
+        </div>
+
+        <div class="settings-panel" id="settingsPanel">
+
+            <div class="setting-box">
+
+                <div class="setting-title">
+                    Вибери який результат видасть детектор
+                </div>
+
+                <div class="setting-buttons">
+
+                    <button class="option-btn option-truth"
+                        onclick="setVerdict('Правда')">
+                        ПРАВДА
+                    </button>
+
+                    <button class="option-btn option-lie"
+                        onclick="setVerdict('Брехня')">
+                        БРЕХНЯ
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="main">
+
+            <div class="left-panel">
+
+                <div class="eye-container">
+                    <div class="eye"></div>
+                </div>
+
+                <div class="status-box">
+
+                    <div class="info-card">
+                        <div class="label">
+                            Режим детектора
+                        </div>
+
+                        <div class="next-verdict" id="nextVerdict">
+                            СИСТЕМА ГОТОВА
+                        </div>
+                    </div>
+
+                    <div class="info-card">
+                        <div class="label">
+                            Статус системи
+                        </div>
+
+                        <div class="next-verdict" id="systemStatus">
+                            ГОТОВО ДО СКАНУ
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="sensors">
+
+                    <div class="sensor">
+                        <h3>ПУЛЬС</h3>
+                        <div class="sensor-value" id="pulse">
+                            72
+                        </div>
+                    </div>
+
+                    <div class="sensor">
+                        <h3>ШКІРНА РЕАКЦІЯ</h3>
+                        <div class="sensor-value" id="skin">
+                            31
+                        </div>
+                    </div>
+
+                    <div class="sensor">
+                        <h3>ТРЕМОР</h3>
+                        <div class="sensor-value" id="tremor">
+                            12
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="progress-wrapper">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+
+                <div class="actions">
+
+                    <button class="btn primary-btn" id="detectBtn">
+                        Запустити детекцію
+                    </button>
+
+                    <button class="btn clear-btn" id="clearBtn">
+                        Очистити історію
+                    </button>
+
+                </div>
+
+                <div class="result">
+                    <div class="result-text" id="resultText"></div>
+                </div>
+
+            </div>
+
+            <div class="side-panel">
+
+                <div class="history">
+
+                    <h2>Історія перевірок</h2>
+
+                    <div class="history-list" id="historyList"></div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+const settingsBtn = document.getElementById("settingsBtn");
+const settingsPanel = document.getElementById("settingsPanel");
+
+const nextVerdict = document.getElementById("nextVerdict");
+const detectBtn = document.getElementById("detectBtn");
+const resultText = document.getElementById("resultText");
+const progressBar = document.getElementById("progressBar");
+const historyList = document.getElementById("historyList");
+const systemStatus = document.getElementById("systemStatus");
+
+const pulse = document.getElementById("pulse");
+const skin = document.getElementById("skin");
+const tremor = document.getElementById("tremor");
+
+let selectedVerdict = "Правда";
+let running = false;
+
+settingsBtn.addEventListener("click", () => {
+    settingsPanel.classList.toggle("active");
+});
+
+function setVerdict(type){
+
+    selectedVerdict = type;
+
+    nextVerdict.textContent = "СИСТЕМА ГОТОВА";
+    nextVerdict.className = "next-verdict";
+}
+
+function random(min,max){
+    return Math.floor(Math.random()*(max-min+1))+min;
+}
+
+function updateSensors(){
+
+    pulse.textContent = random(60,140);
+    skin.textContent = random(10,99);
+    tremor.textContent = random(1,50);
+}
+
+function addHistory(result){
+
+    const item = document.createElement("div");
+
+    item.className = "history-item";
+
+    const time = new Date().toLocaleTimeString("uk-UA");
+
+    item.innerHTML = `
+        <div class="history-time">
+            ${time}
+        </div>
+
+        <div class="${result === 'Правда' ? 'truth' : 'lie'}">
+            ${result}
+        </div>
+    `;
+
+    historyList.prepend(item);
+}
+
+detectBtn.addEventListener("click", () => {
+
+    if(running) return;
+
+    running = true;
+
+    resultText.textContent = "";
+
+    systemStatus.textContent = "АНАЛІЗ ДАНИХ...";
+
+    progressBar.style.width = "0%";
+
+    let progress = 0;
+    let seconds = 3;
+
+    const sensorInterval = setInterval(() => {
+
+        updateSensors();
+
+    },100);
+
+    const progressInterval = setInterval(() => {
+
+        progress += 1.7;
+
+        progressBar.style.width = progress + "%";
+
+    },50);
+
+    const countdown = setInterval(() => {
+
+        detectBtn.textContent =
+            `Сканування... ${seconds}`;
+
+        seconds--;
+
+        if(seconds < 0){
+
+            clearInterval(countdown);
+            clearInterval(progressInterval);
+            clearInterval(sensorInterval);
+
+            progressBar.style.width = "100%";
+
+            resultText.textContent =
+                selectedVerdict;
+
+            resultText.className =
+                selectedVerdict === "Правда"
+                ? "result-text truth"
+                : "result-text lie";
+
+            systemStatus.textContent =
+                "АНАЛІЗ ЗАВЕРШЕНО";
+
+            addHistory(selectedVerdict);
+
+            detectBtn.textContent =
+                "Запустити детекцію";
+
+            running = false;
+        }
+
+    },1000);
+
+});
+
+document.getElementById("clearBtn")
+.addEventListener("click", () => {
+
+    historyList.innerHTML = "";
+
+});
+</script>
+
+</body>
+</html>
